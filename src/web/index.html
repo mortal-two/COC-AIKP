@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>COC-AIKP · 跑团助手 AI 主持与造物台插件</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- ==================== HOST REQUIRED GUARD ==================== -->
+  <div id="hostBlockView" class="lobby-wrap hidden">
+    <div class="panel" style="max-width:560px;margin:80px auto;text-align:center;padding:28px">
+      <div style="font-size:40px;margin-bottom:8px">🔌</div>
+      <h2 style="margin:6px 0;color:var(--gold-hi)">需要通过「跑团助手」加载运行</h2>
+      <p id="hostBlockMsg" class="muted" style="line-height:1.7">COC-AIKP 是「跑团助手 (LAN-coc-tool)」的专属插件，不能独立运行。请先打开跑团助手，点击「🧩 插件管理 → 加载本地插件目录」挂载后打开。</p>
+    </div>
+  </div>
+
+  <!-- ==================== LOBBY VIEW ==================== -->
+  <div id="lobbyView" class="lobby-wrap">
+    <header class="lobby-header">
+      <div id="hostStatusBadge" class="brand-badge">🔌 跑团助手专属插件 · 正在连接宿主…</div>
+      <h1>🎲 COC-AIKP</h1>
+      <p class="subtitle">依托跑团助手 7788 同步服务器运行的轻量化桌游 / AI 主持插件 · 支持真人主持（点名 AI 副驾）与全自动 AI DM 双入口</p>
+    </header>
+
+    <section class="entry-grid">
+      <div class="entry-card entry-human" id="cardEntryHuman">
+        <div class="entry-icon">🎭</div>
+        <h2>真人主持桌</h2>
+        <p class="entry-desc">人类 KP 掌管全局视角与节奏。AI 副驾<strong>默认关闭、永不自动弹窗</strong>，只在你点名时帮你搜团本、写氛围、造事件卡或召唤 AI 队友。</p>
+        <ul class="entry-points">
+          <li>✓ 上帝视角 + 迷雾画笔 + 独立知识库/记忆库</li>
+          <li>✓ 3 个极简按需按钮：搜团本 · 写一段 · 造张卡</li>
+          <li>✓ 局中可随时热交接给 AI 自己下场玩</li>
+        </ul>
+        <button class="btn btn-gold btn-lg" id="btnCreateHuman">创建真人主持桌</button>
+      </div>
+
+      <div class="entry-card entry-auto" id="cardEntryAuto">
+        <div class="entry-icon">🤖</div>
+        <h2>全自动 AI DM 局</h2>
+        <p class="entry-desc">纯玩家局专属入口！连房主也是<strong>严格纯玩家视角（零剧透）</strong>，由 KP Agent 控场、发事件卡并动态调度独立记忆的 AI 队友/NPC。</p>
+        <ul class="entry-points">
+          <li>✓ 物理级防剧透裁剪，房主也能安心参团</li>
+          <li>✓ 无剧透运维：递暗条 · 一键撤销 · 推进回合</li>
+          <li>✓ 随时可一键接管为真人主持桌</li>
+        </ul>
+        <button class="btn btn-cyan btn-lg" id="btnCreateAuto">开启全自动 AI DM 局</button>
+      </div>
+    </section>
+
+    <section class="lobby-config-row">
+      <div class="panel">
+        <h3>⚙ 开桌设定</h3>
+        <div class="form-grid">
+          <label>你的昵称
+            <input id="inpHostName" type="text" placeholder="例如：守密人 / 阿明" value="守密人" />
+          </label>
+          <label>选择桌面模板
+            <select id="selPreset"></select>
+          </label>
+          <label>房间名称（可留空用模板名）
+            <input id="inpRoomName" type="text" placeholder="例如：周五暴雪山庄" />
+          </label>
+          <label>房间密码（可选）
+            <input id="inpRoomPass" type="password" placeholder="留空则免密加入" />
+          </label>
+        </div>
+        <div id="presetTagline" class="muted small-tip"></div>
+      </div>
+
+      <div class="panel">
+        <h3>🚪 加入已有房间</h3>
+        <div class="join-inline">
+          <input id="inpJoinCode" type="text" placeholder="输入房间码（如 A1B2C3）" />
+          <input id="inpJoinName" type="text" placeholder="你的昵称" value="调查员" />
+          <input id="inpJoinPass" type="password" placeholder="密码（若有）" />
+          <select id="selJoinRole">
+            <option value="PLAYER">玩家 (PL)</option>
+            <option value="SPECTATOR">观察者 (OB)</option>
+          </select>
+          <button class="btn btn-gold" id="btnJoinRoom">进入桌面</button>
+        </div>
+        <div class="room-list-head">
+          <span class="muted">当前在线房间</span>
+          <button class="btn btn-ghost btn-xs" id="btnRefreshRooms">刷新</button>
+        </div>
+        <div id="activeRoomsList" class="room-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== TABLETOP VIEW ==================== -->
+  <div id="tableView" class="table-app hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn btn-ghost btn-xs" id="btnBackLobby" title="返回大厅">← 大厅</button>
+        <strong id="topRoomName" class="room-title">未命名桌面</strong>
+        <span id="topModeBadge" class="badge">🎭 真人主持</span>
+        <span id="topRoundBadge" class="badge badge-dim">第 1 轮</span>
+        <button class="btn btn-ghost btn-xs" id="btnCopyInvite" title="复制邀请链接">🔗 邀请</button>
+      </div>
+
+      <div class="topbar-right">
+        <!-- Host DM Pull-Only Copilot Bar (STRICTLY 3 buttons + toggle + gear) -->
+        <div id="kpCopilotBar" class="ai-bar hidden">
+          <button class="btn btn-xs" id="btnToggleCopilot">✨ AI：关</button>
+          <div id="kpPullBtns" class="ai-pull-group hidden">
+            <button class="btn btn-xs btn-soft" id="btnCopilotSearch">🔍 搜团本</button>
+            <button class="btn btn-xs btn-soft" id="btnCopilotWrite">✨ 写一段</button>
+            <button class="btn btn-xs btn-soft" id="btnCopilotCard">🃏 造张卡</button>
+          </div>
+        </div>
+
+        <!-- AI Autonomous Admin Controls (Spoiler-Free) -->
+        <div id="autoAdminBar" class="ai-bar hidden">
+          <button class="btn btn-xs btn-cyan" id="btnAiTurn">🤖 AI 推进一拍</button>
+          <button class="btn btn-xs btn-soft" id="btnDirectorNote">📝 递暗条</button>
+          <button class="btn btn-xs btn-ghost" id="btnTakeoverHuman">🔄 接管主持</button>
+        </div>
+
+        <button class="btn btn-ghost btn-xs hidden" id="btnUndoRev" title="撤销上一步（同步回滚 AI 记忆）">↩ 撤销</button>
+        <button class="btn btn-ghost btn-xs hidden" id="btnOpenAiConsole" title="AI 连接、知识库、记忆库与热交接">⚙ AI</button>
+        <button class="btn btn-ghost btn-xs" id="btnOpenStudio" title="导入跑团助手角色卡或造卡">🛠 造物</button>
+        <button class="btn btn-ghost btn-xs" id="btnToggleSfx" title="桌面音效">🔊</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- CENTER: Interactive Board + Table Cards -->
+      <section class="stage-col">
+        <div class="board-toolbar">
+          <div class="bt-group">
+            <span id="boardSceneName" class="scene-name">主桌面</span>
+            <button class="btn btn-ghost btn-xs" id="btnToggleGrid">网格</button>
+            <button class="btn btn-ghost btn-xs" id="btnResetView">居中</button>
+          </div>
+          <div id="kpBoardTools" class="bt-group hidden">
+            <button class="btn btn-ghost btn-xs" id="btnFogBrush">🌫 擦迷雾：关</button>
+            <button class="btn btn-ghost btn-xs" id="btnFogRevealAll">全亮</button>
+            <button class="btn btn-ghost btn-xs" id="btnFogReset">重盖迷雾</button>
+            <label class="btn btn-ghost btn-xs file-btn">换底图<input id="inpBoardImg" type="file" accept="image/*" hidden /></label>
+            <button class="btn btn-ghost btn-xs" id="btnAddToken">+ 标记</button>
+            <button class="btn btn-ghost btn-xs" id="btnNextRound">下一轮</button>
+          </div>
+          <span class="muted tiny-hint">左键拖棋子 · 中键/空白拖画布 · 右键聚光灯</span>
+        </div>
+
+        <div class="canvas-shell">
+          <canvas id="boardCanvas"></canvas>
+        </div>
+
+        <!-- Public Table Cards Strip -->
+        <div class="table-cards-bar">
+          <div class="strip-head">
+            <span>🃏 公共桌面卡牌</span>
+            <span id="deckCountBadge" class="badge badge-dim">牌库 0 张</span>
+            <div class="strip-actions">
+              <button class="btn btn-xs btn-soft" id="btnDrawToHand">抽 1 张</button>
+              <button class="btn btn-xs btn-ghost hidden" id="btnShuffleDeck">洗牌</button>
+            </div>
+          </div>
+          <div id="tableCardsList" class="cards-row"></div>
+        </div>
+
+        <!-- Private Hand Dock -->
+        <div id="handDock" class="hand-dock">
+          <div class="strip-head">
+            <span>✋ 我的私有手牌 <small class="muted">（他人物理不可见）</small></span>
+            <div id="otherHandsSummary" class="other-hands"></div>
+          </div>
+          <div id="myHandList" class="cards-row"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT DOCK: 2 clean tabs (Log & Chat | Actors & Personas) -->
+      <aside class="side-col">
+        <div class="side-tabs">
+          <button class="side-tab active" data-tab="log">💬 剧情与掷骰</button>
+          <button class="side-tab" data-tab="actors">👥 角色与队友</button>
+        </div>
+
+        <!-- Tab 1: Narrative / Chat / Quick Dice -->
+        <div id="tabLog" class="side-pane active">
+          <div id="logList" class="log-list"></div>
+
+          <div class="quick-dice-bar">
+            <button class="btn btn-xs btn-ghost" data-roll="1d100">d100</button>
+            <button class="btn btn-xs btn-ghost" data-roll="1d6">1d6</button>
+            <button class="btn btn-xs btn-ghost" data-roll="1d10">1d10</button>
+            <button class="btn btn-xs btn-soft" id="btnQuickCheck">🎯 技能检定</button>
+            <button class="btn btn-xs btn-ghost hidden" id="btnAskCheck">📢 要求检定</button>
+          </div>
+
+          <form id="chatForm" class="chat-form">
+            <div class="chat-top">
+              <select id="selWhisper" title="发言对象">
+                <option value="">公开陈述</option>
+              </select>
+              <input id="inpChat" type="text" placeholder="输入行动描述、对话，或 .r 1d100 ..." autocomplete="off" />
+              <button type="submit" class="btn btn-gold btn-sm">发送</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Tab 2: Actors, Stats & AI Allies -->
+        <div id="tabActors" class="side-pane">
+          <div id="actorsList" class="actors-list"></div>
+          <div id="kpPersonaFooter" class="persona-footer hidden">
+            <button class="btn btn-soft btn-sm" id="btnQuickSpawnAlly" style="width:100%">🤖 由 KP Agent 召唤 AI 队友</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- ==================== SLIDE-OVER: COPILOT SEARCH / PROPOSAL ==================== -->
+  <div id="copilotDrawer" class="drawer hidden">
+    <div class="drawer-head">
+      <strong id="drawerTitle">✨ AI 副驾提案</strong>
+      <button class="btn btn-ghost btn-xs" id="btnCloseDrawer">✕</button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+  </div>
+
+  <!-- ==================== MODAL: KP AI SETUP / KB / MEMORY ==================== -->
+  <div id="aiModal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h3>⚙ AI 控制台（极简接入 · 知识库 · 记忆库）</h3>
+        <button class="btn btn-ghost btn-xs" data-close="aiModal">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="m-tab active" data-mtab="connect">🔌 模型接入</button>
+        <button class="m-tab" data-mtab="kb">📚 专属知识库</button>
+        <button class="m-tab" data-mtab="memory" id="mtabMemoryBtn">🧠 独立记忆与子 Agent</button>
+        <button class="m-tab" data-mtab="handoff">🔄 模式热交接</button>
+      </div>
+
+      <!-- Tab: Model Connect (Ultra Clean!) -->
+      <div class="m-pane active" id="mpaneConnect">
+        <div class="field-label">1. 一键选择模型厂商（自动填好接口地址与默认模型）</div>
+        <div id="providerPills" class="pill-row"></div>
+
+        <div class="key-row">
+          <input id="inpAiKey" type="password" placeholder="粘贴 API Key（本地 Ollama 无需填写）" />
+          <button class="btn btn-soft" id="btnTestAi">⚡ 一键测通</button>
+          <button class="btn btn-gold" id="btnSaveAi">保存</button>
+        </div>
+        <div id="aiTestStatus" class="status-line muted">未填 API Key 时自动启用「离线演示模式」，可直接体验全部流程。</div>
+
+        <label class="check-row">
+          <input id="chkDemoMode" type="checkbox" checked />
+          <span>未填写 API Key 时启用离线演示模式（便于无 Key 调试全流程）</span>
+        </label>
+
+        <details class="adv-box">
+          <summary>高级设置（Base URL / 模型名 / 轻量整理模型）</summary>
+          <div class="form-grid" style="margin-top:10px">
+            <label>Base URL (OpenAI 兼容)
+              <input id="inpAiBaseUrl" type="text" />
+            </label>
+            <label>主模型 (KP Agent / 叙事)
+              <input id="inpAiModel" type="text" />
+            </label>
+            <label>轻量模型 (子 Agent / 记忆整理，可选)
+              <input id="inpAiFastModel" type="text" placeholder="留空则复用主模型" />
+            </label>
+          </div>
+        </details>
+      </div>
+
+      <!-- Tab: Scoped Knowledge Base -->
+      <div class="m-pane" id="mpaneKb">
+        <p class="muted small-tip">按隔离域存放静态资料：<strong>仅导演/KP可见</strong>的团本绝不会被 AI 队友或玩家检索到；离线秒级中文/英文检索，无需外接向量库。</p>
+        <div class="kb-upload-box" id="kbDropZone">
+          <div class="kb-row">
+            <select id="selKbScope">
+              <option value="director_module">🔒 仅导演 / KP 可见（团本正文）</option>
+              <option value="shared_rules">🌐 共享规则书（KP 与 AI 队友均可查）</option>
+            </select>
+            <input id="inpKbTitle" type="text" placeholder="文档标题（上传文件时自动填入）" />
+            <label class="btn btn-soft btn-sm file-btn">📁 选文件 (.txt/.md)<input id="inpKbFile" type="file" accept=".txt,.md,.json" hidden /></label>
+          </div>
+          <textarea id="inpKbContent" rows="4" placeholder="支持把 .txt / .md 团本拖到这里，或直接粘贴正文……"></textarea>
+          <div class="right-align">
+            <button class="btn btn-gold btn-sm" id="btnAddKb">存入知识库</button>
+          </div>
+        </div>
+        <div id="kbDocsList" class="kb-list"></div>
+      </div>
+
+      <!-- Tab: Per-Agent Isolated Memory & Personas -->
+      <div class="m-pane" id="mpaneMemory">
+        <p class="muted small-tip">每个 Agent（KP Agent 与其召唤的每个 AI 队友/NPC）均拥有独立记忆库，并随「撤销」同步回滚。</p>
+        <div id="memAgentTabs" class="pill-row"></div>
+        <div id="memViewer" class="mem-viewer"></div>
+        <div class="mem-add-row">
+          <input id="inpMemThread" type="text" placeholder="手动补充一条伏笔或关键事实到当前 Agent 记忆..." />
+          <button class="btn btn-soft btn-sm" id="btnAppendMem">写入记忆</button>
+        </div>
+      </div>
+
+      <!-- Tab: Hot Handoff -->
+      <div class="m-pane" id="mpaneHandoff">
+        <div class="handoff-box">
+          <h4>🔄 房主主持权热交接（局中无缝切换）</h4>
+          <p class="muted">保留当前桌面棋子、卡牌、血量与完整日志，瞬间切换主持权并重新按新身份物理裁剪视野：</p>
+          <ul>
+            <li><strong>真人主持桌 → 全自动 AI DM 局</strong>：KP 退回纯玩家视角入局，所有未公开真相立即对你隐藏，由 KP Agent 接管推进。</li>
+            <li><strong>全自动 AI DM 局 → 真人主持桌</strong>：房主接管上帝视角，AI 退回点名副驾。</li>
+          </ul>
+          <button class="btn btn-gold" id="btnDoHandoff">执行热交接</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: STUDIO / IMPORT LAN-COC-TOOL ==================== -->
+  <div id="studioModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>🛠 造物与跑团助手互通</h3>
+        <button class="btn btn-ghost btn-xs" data-close="studioModal">✕</button>
+      </div>
+      <div class="studio-section">
+        <h4>🔗 直接同步「跑团助手」宿主房间（无需导出文件）</h4>
+        <p class="muted small-tip">直接从当前运行中的跑团助手 KP 房间一键拉取在场调查员卡与公开线索卡。</p>
+        <div class="key-row">
+          <select id="selHostSyncRoom"><option value="">正在读取宿主房间…</option></select>
+          <button class="btn btn-cyan btn-sm" id="btnSyncHostRoom">一键同步</button>
+        </div>
+      </div>
+      <hr class="sep" />
+      <div class="studio-section">
+        <h4>📥 或手动导入角色卡 JSON</h4>
+        <p class="muted small-tip">选择从跑团助手导出的 <code>.json</code> 角色卡文件，自动映射体力、理智、幸运与全部技能到当前座位。</p>
+        <label class="btn btn-gold btn-sm file-btn">选择角色卡 JSON<input id="inpImportCoc" type="file" accept=".json" hidden /></label>
+      </div>
+      <hr class="sep" />
+      <div id="studioCardSection" class="studio-section">
+        <h4>🃏 快速造一张桌面卡（仅主持方）</h4>
+        <div class="form-grid">
+          <label>卡名 <input id="inpCardTitle" type="text" placeholder="例如：银质怀表" /></label>
+          <label>类型
+            <select id="selCardKind">
+              <option value="EVENT">事件卡 (EVENT)</option>
+              <option value="CLUE">线索卡 (CLUE)</option>
+              <option value="ITEM">道具卡 (ITEM)</option>
+            </select>
+          </label>
+          <label>图标 <input id="inpCardIcon" type="text" value="🃏" /></label>
+          <label>附带效果
+            <select id="selCardPresetFx">
+              <option value="none">纯描述 / 线索</option>
+              <option value="heal2">自身体力 +2</option>
+              <option value="san-1">自身理智 -1</option>
+              <option value="draw1">抽 1 张牌</option>
+              <option value="check_spot">触发侦查检定（失败掉 1 SAN）</option>
+            </select>
+          </label>
+        </div>
+        <textarea id="inpCardDesc" rows="2" placeholder="卡牌描述……" style="margin-top:8px"></textarea>
+        <div class="right-align" style="margin-top:8px">
+          <button class="btn btn-gold btn-sm" id="btnStudioSpawnCard">生成到公共桌面</button>
+          <button class="btn btn-ghost btn-sm" id="btnExportPack">导出 .aikp.json</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PENDING CHECK ==================== -->
+  <div id="checkModal" class="modal hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>🎲 检定要求</h3>
+      </div>
+      <p id="checkModalDesc" class="check-desc"></p>
+      <div class="form-grid">
+        <label>技能名 <input id="inpCheckSkill" type="text" value="侦查" /></label>
+        <label>奖惩骰
+          <select id="selCheckBp">
+            <option value="normal">正常 (1d100)</option>
+            <option value="bonus">1 枚奖励骰</option>
+            <option value="bonus2">2 枚奖励骰</option>
+            <option value="penalty">1 枚惩罚骰</option>
+            <option value="penalty2">2 枚惩罚骰</option>
+          </select>
+        </label>
+      </div>
+      <div class="right-align" style="margin-top:14px">
+        <button class="btn btn-ghost btn-sm" data-close="checkModal">稍后</button>
+        <button class="btn btn-gold" id="btnRollPendingCheck">🎲 立即掷骰</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

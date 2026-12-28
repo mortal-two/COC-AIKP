@@ -1,0 +1,11 @@
+{
+  "id": "coc-aikp",
+  "name": "COC-AIKP · AI 主持与桌游造物台",
+  "version": "0.1.0",
+  "requiresHost": "LAN-coc-tool",
+  "minHostVersion": "1.2.0",
+  "entry": "src/plugin.js",
+  "mountPath": "/plugins/coc-aikp",
+  "roles": ["kp", "pl", "ob"],
+  "description": "依赖跑团助手 (LAN-coc-tool) 宿主运行的专属插件：提供真人主持（点名 AI 副驾）与全自动 AI DM 双入口、独立知识库/记忆库与轻量化桌游桌面。"
+}
